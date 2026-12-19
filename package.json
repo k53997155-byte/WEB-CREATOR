@@ -1,0 +1,21 @@
+{
+  "name": "sasuke-deploy",
+  "version": "1.0.0",
+  "description": "SASUKE DEPLOY — Telegram bot for AI website creation and Netlify deployment",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node src/index.js",
+    "test": "node --test test/",
+    "check": "node scripts/check.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "adm-zip": "^0.5.16",
+    "telegraf": "^4.16.3"
+  }
+}
