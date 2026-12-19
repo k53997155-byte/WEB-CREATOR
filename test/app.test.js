@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import AdmZip from 'adm-zip';
 import { OWNER_TELEGRAM_ID } from '../src/config.js';
+import { mergeSettings } from '../src/defaults.js';
 import { startStub, makeApp, fakeCtx, sendText, sendCallback, sendFile } from './helpers.js';
 
 const OWNER = OWNER_TELEGRAM_ID;
@@ -10,7 +11,15 @@ const USER_B = '777000222';
 
 function makeZip(entries) {
   const zip = new AdmZip();
-  for (const [filePath, content] of entries) zip.addFile(filePath, Buffer.from(content));
+  for (const [filePath, content] of entries) {
+    zip.addFile(filePath, Buffer.from(content));
+    // adm-zip strips leading '../' on addFile; restore the raw malicious name so
+    // the archive really contains traversal entries like a hand-crafted ZIP.
+    if (filePath.startsWith('..') || filePath.startsWith('/')) {
+      const entry = zip.getEntries().at(-1);
+      entry.entryName = filePath;
+    }
+  }
   return zip.toBuffer();
 }
 
@@ -245,7 +254,7 @@ test('SASUKE DEPLOY full platform', async (t) => {
   });
 
   await t.test('AI BOT CUSTOMIZATION previews, applies real settings, blocks privilege escalation, backs up and rolls back', async () => {
-    const before = await app.store.getSettings();
+    const before = mergeSettings(await app.store.getSettings());
     await sendCallback(app, owner, 'o:aicustom');
     stub.aiPatch = {
       summary: 'تغيير الترحيب واللون',
@@ -266,10 +275,10 @@ test('SASUKE DEPLOY full platform', async (t) => {
     assert.match(preview, /owner_telegram_id|مرفوضة/);
     assert.ok(owner.__buttons().includes('c:apply'));
     // Not applied yet
-    assert.equal((await app.store.getSettings()).welcome_message, before.welcome_message);
+    assert.equal(mergeSettings(await app.store.getSettings()).welcome_message, before.welcome_message);
 
     await sendCallback(app, owner, 'c:apply');
-    const after = await app.store.getSettings();
+    const after = mergeSettings(await app.store.getSettings());
     assert.equal(after.welcome_message, 'أهلاً بك في ساسكي {name} 🥷');
     assert.equal(after.theme.primary_color, '#FF00FF');
     assert.equal(after.menu_labels.deploy, 'إطلاق');
@@ -280,11 +289,11 @@ test('SASUKE DEPLOY full platform', async (t) => {
     const versions = await app.store.listVersions({ limit: 5 });
     assert.ok(versions.length >= 1, 'a backup version must be stored');
     const v = versions[0];
-    const backup = typeof v.backup_data === 'string' ? JSON.parse(v.backup_data) : v.backup_data;
+    const backup = mergeSettings(typeof v.backup_data === 'string' ? JSON.parse(v.backup_data) : v.backup_data);
     assert.equal(backup.welcome_message, before.welcome_message);
 
     await sendCallback(app, owner, `o:rollback:${v.version}`);
-    const restored = await app.store.getSettings();
+    const restored = mergeSettings(await app.store.getSettings());
     assert.equal(restored.welcome_message, before.welcome_message);
     assert.equal(restored.theme.primary_color, '#7C3AED');
     assert.match(owner.__text(), /تراجع|استعادة|استرجاع/);
@@ -304,7 +313,7 @@ test('SASUKE DEPLOY full platform', async (t) => {
     await sendText(app, owner, 'not-a-color');
     assert.match(owner.__text(), /لون غير صالح/);
     await sendText(app, owner, '#6d28d9');
-    assert.equal((await app.store.getSettings()).theme.primary_color, '#6D28D9');
+    assert.equal(mergeSettings(await app.store.getSettings()).theme.primary_color, '#6D28D9');
 
     const logs = await app.store.listActivity({ limit: 50 });
     assert.ok(logs.some((l) => l.action === 'user_added'));

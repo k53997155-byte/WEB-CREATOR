@@ -708,7 +708,7 @@ export function createHandlers({ config, store, storeKind = 'local', netlify, ai
       }
       if (data.startsWith('o:setcolor:')) {
         await answer(ctx);
-        const key = data.slice(10);
+        const key = data.slice(11);
         if (!['primary_color', 'accent_color', 'background_color', 'text_color'].includes(key)) throw new UserError('لون غير صالح.');
         session.mode = 'set_color';
         session.pendingKey = key;
