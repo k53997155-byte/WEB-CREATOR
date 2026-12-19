@@ -858,7 +858,7 @@ export function createHandlers({ config, store, storeKind = 'local', netlify, ai
         return;
       }
       if (isOwnerId(text)) {
-        await send(ctx, '🔒 لا يمكن إنشاء أو تعديل حساب المالك — المالك وحيد ومثبّت في该系统.', kb([[btn('⬅️ إدارة المستخدمين', 'o:users')]]));
+        await send(ctx, '🔒 لا يمكن إنشاء أو تعديل حساب المالك — المالك وحيد ومثبّت فيداخل النظام.', kb([[btn('⬅️ إدارة المستخدمين', 'o:users')]]));
         return;
       }
       const existing = await store.getUser(text);
@@ -994,7 +994,7 @@ export function createHandlers({ config, store, storeKind = 'local', netlify, ai
       await limiter.withLock(`ai:${id}`, async () => {
         try {
           const existing = await store.loadProjectFiles(owned.id);
-          const result = await generator.edit({ files: existing, instruction: text });
+          const result = await generator.edit({ files: existing, editRequest: text });
           await store.replaceProjectFiles(owned.id, result.files);
           session.mode = null;
           await store.logActivity({ telegram_id: id, action: 'develop_edited', details: { project_id: owned.id, summary: result.summary.slice(0, 200) } });
