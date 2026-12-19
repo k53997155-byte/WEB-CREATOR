@@ -97,8 +97,9 @@ export async function startStub() {
         const body = JSON.parse((await readBody(req)).toString() || '{}');
         stub.aiCalls.push(body);
         const sys = body.messages?.[0]?.content || '';
+        const userMsg = body.messages?.[1]?.content || '';
         let content;
-        if (sys.includes('bot_settings') || sys.includes('customization') || sys.includes('تخصيص')) {
+        if (userMsg.includes('Current bot settings JSON') || sys.includes('AI bot customizer')) {
           content = JSON.stringify(stub.aiPatch || { summary: 'تغيير', changes: {} });
         } else {
           const plan = stub.aiPlanFactory

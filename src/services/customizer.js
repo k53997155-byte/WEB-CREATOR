@@ -89,11 +89,12 @@ export function sanitizePatch(changes) {
           rejected.push({ key: `theme.${ck}`, reason: 'مفتاح ثيم غير معروف' });
           continue;
         }
-        if (typeof cv !== 'string' || !HEX_RE.test(cv.trim())) {
+        const normalizedColor = typeof cv === 'string' ? cv.trim().toUpperCase() : '';
+        if (!HEX_RE.test(normalizedColor)) {
           rejected.push({ key: `theme.${ck}`, reason: 'اللون يجب أن يكون hex مثل #8B5CF6' });
           continue;
         }
-        themePatch[ck] = cv.trim();
+        themePatch[ck] = normalizedColor;
       }
       if (Object.keys(themePatch).length > 0) patch.theme = themePatch;
       continue;

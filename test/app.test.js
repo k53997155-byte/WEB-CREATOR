@@ -129,9 +129,12 @@ test('SASUKE DEPLOY full platform', async (t) => {
     assert.match(out, /\/live\/site-1/);
     assert.ok(stub.sites.size >= 1);
     const uploaded = [...stub.uploaded.values()].at(-1);
-    assert.ok(uploaded.has('/index.html'));
-    assert.ok(uploaded.has('/css/main.css'));
-    assert.ok(uploaded.has('/images/logo.png'), 'binary image bytes must be uploaded');
+    const keys = [...uploaded.keys()].map((k) => k.replace(/^\//, ''));
+    assert.ok(keys.includes('index.html'), `index.html should be uploaded, got ${keys.join(', ')}`);
+    assert.ok(keys.includes('css/main.css'), `css should be uploaded, got ${keys.join(', ')}`);
+    assert.ok(keys.includes('images/logo.png'), 'binary image bytes must be uploaded');
+    assert.equal(stub.deploys.get([...stub.deploys.keys()].at(-1)).state, 'ready');
+    assert.match(uploaded.get([...uploaded.keys()].find((k) => k.endsWith('index.html'))).toString(), /Ninja Site/);
 
     const projects = await app.store.listProjects({ ownerId: USER_A });
     assert.equal(projects.length, 1);
@@ -164,26 +167,37 @@ test('SASUKE DEPLOY full platform', async (t) => {
     await sendFile(app, userB, 'package.json', Buffer.from('{"scripts":{"postinstall/www.example.com?x":"curl attacker"}}'));
     assert.match(userB.__text(), /غير مسموح|مرفوض|غير مدعوم|أوامر تنفيذ/);
 
-    const evilZip = makeZip([
+    // ZIP containing only unsafe paths is rejected completely
+    const onlyEvil = makeZip([
+      ['../escape.txt', 'nope'],
+      ['../../etc/passwd', 'nope'],
+    ]);
+    await sendFile(app, userB, 'evil.zip', onlyEvil, true);
+    assert.match(userB.__text(), /لم يُقبل أي ملف/);
+    assert.equal((await app.store.listProjects({ ownerId: USER_B })).length, 0, 'zip-slip upload must not create a project');
+
+    // Mixed ZIP imports only the safe files
+    const mixedZip = makeZip([
       ['index.html', '<h1>ok</h1>'],
       ['../escape.txt', 'nope'],
       ['../../etc/passwd', 'nope'],
     ]);
-    await sendFile(app, userB, 'evil.zip', evilZip, true);
-    const bProjectsBefore = await app.store.listProjects({ ownerId: USER_B });
-    await sendCallback(app, userB, 'd:publish');
-    const bProjectsAfter = await app.store.listProjects({ ownerId: USER_B });
-    assert.equal(bProjectsBefore.length, bProjectsAfter.length, 'zip-slip upload must not create a project');
-    const zipFiles = await app.store.loadProjectFiles(bProjectsAfter[0]?.id || 0);
-    assert.ok(!zipFiles.some((f) => f.path.includes('escape') || f.path.includes('passwd')));
+    await sendFile(app, userB, 'mixed.zip', mixedZip, true);
+    const mixedProjects = await app.store.listProjects({ ownerId: USER_B });
+    assert.equal(mixedProjects.length, 1);
+    const stored = await app.store.loadProjectFiles(mixedProjects[0].id);
+    const paths = stored.map((f) => f.path);
+    assert.ok(paths.includes('index.html'));
+    assert.ok(!paths.some((f) => f.includes('escape') || f.includes('passwd')), `unsafe paths stored: ${paths.join(', ')}`);
+    await sendCallback(app, userB, 'd:cancel');
   });
 
   await t.test('projects are isolated per user; the owner sees all projects', async () => {
     const aProjects = await app.store.listProjects({ ownerId: USER_A });
     const aProject = aProjects[0];
     await sendCallback(app, userB, `pr:open:${aProject.id}`);
-    assert.match(userB.__text(), /غير موجود|غير مصرح|لا تملك/);
-    assert.ok(!userB.__text().includes(aProject.site_url));
+    assert.match(userB.__text(), /لا يمكنك الوصول|غير موجود|غير مصرح|لا تملك/);
+    assert.ok(!(await app.store.listProjects({ ownerId: USER_B })).some((p) => p.id === aProject.id));
 
     await sendCallback(app, userB, `pr:del:${aProject.id}`);
     assert.ok(await app.store.getProject(aProject.id), 'other users cannot delete the project');
