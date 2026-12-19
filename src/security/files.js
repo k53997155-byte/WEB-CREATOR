@@ -84,6 +84,7 @@ export function sanitizeRelativePath(input) {
   while (p.endsWith('/')) p = p.slice(0, -1);
   if (!p) throw new FileSecurityError('مسار الملف فارغ');
   const parts = p.split('/');
+  if (parts.includes('..')) throw new FileSecurityError('محاولة الخروج من مجلد الموقع غير مسموحة');
   if (parts.length > 10) throw new FileSecurityError('عمق المجلدات كبير جداً');
   for (const seg of parts) {
     if (!seg || seg === '.' || seg === '..') throw new FileSecurityError('محاولة الخروج من مجلد الموقع غير مسموحة');
@@ -132,6 +133,21 @@ export function validateFile(inputPath, inputData, limits = {}) {
   }
   if (content.length >= 4 && content[0] === 0x7f && content[1] === 0x45 && content[2] === 0x4c && content[3] === 0x46) {
     throw new FileSecurityError(`ملف تنفيذي غير مسموح: ${relPath}`);
+  }
+
+  // package.json is a static asset here, never installed or executed.
+  // Reject npm lifecycle scripts / dependency manifests that suggest a Node build.
+  if (relPath.split('/').pop().toLowerCase() === 'package.json') {
+    let pkg = null;
+    try {
+      pkg = JSON.parse(content.toString('utf8'));
+    } catch {
+      throw new FileSecurityError(`ملف package.json غير صالح: ${relPath}`);
+    }
+    const risky = ['scripts', 'dependencies', 'devDependencies', 'optionalDependencies', 'bin', 'config'];
+    if (!pkg || typeof pkg !== 'object' || risky.some((k) => pkg[k])) {
+      throw new FileSecurityError(`محتوى package.json يحتوي أوامر تنفيذ أو حزم غير مسموح: ${relPath}`);
+    }
   }
 
   if (TEXT_EXTENSIONS.has(ext)) {

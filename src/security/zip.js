@@ -38,6 +38,12 @@ export function extractZip(buffer, limits = {}, existingPaths = []) {
       skipped.push(rawName);
       continue;
     }
+    // Reject traversal and absolute entries before any sanitisation strips them.
+    if (rawName.startsWith('/') || /^[a-zA-Z]:/.test(rawName) || rawName.split('/').includes('..')) {
+      errors.push({ path: rawName, reason: 'مسار غير آمن داخل الأرشيف' });
+      continue;
+    }
+
     let safePath;
     try {
       safePath = sanitizeRelativePath(rawName);

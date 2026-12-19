@@ -271,7 +271,7 @@ test('SASUKE DEPLOY full platform', async (t) => {
     await sendCallback(app, owner, 'c:apply');
     const after = await app.store.getSettings();
     assert.equal(after.welcome_message, 'أهلاً بك في ساسكي {name} 🥷');
-    assert.equal(after.theme.primary_color, '#ff00ff');
+    assert.equal(after.theme.primary_color, '#FF00FF');
     assert.equal(after.menu_labels.deploy, 'إطلاق');
     assert.equal(after.features.owner_only, undefined, 'privilege flags must never be set');
     assert.equal(OWNER_TELEGRAM_ID, '9083549811');
@@ -286,7 +286,7 @@ test('SASUKE DEPLOY full platform', async (t) => {
     await sendCallback(app, owner, `o:rollback:${v.version}`);
     const restored = await app.store.getSettings();
     assert.equal(restored.welcome_message, before.welcome_message);
-    assert.equal(restored.theme.primary_color, '#7c3aed');
+    assert.equal(restored.theme.primary_color, '#7C3AED');
     assert.match(owner.__text(), /تراجع|استعادة|استرجاع/);
 
     await sendText(app, userA, '/start');
@@ -304,7 +304,7 @@ test('SASUKE DEPLOY full platform', async (t) => {
     await sendText(app, owner, 'not-a-color');
     assert.match(owner.__text(), /لون غير صالح/);
     await sendText(app, owner, '#6d28d9');
-    assert.equal((await app.store.getSettings()).theme.primary_color, '#6d28d9');
+    assert.equal((await app.store.getSettings()).theme.primary_color, '#6D28D9');
 
     const logs = await app.store.listActivity({ limit: 50 });
     assert.ok(logs.some((l) => l.action === 'user_added'));
